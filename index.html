@@ -4,101 +4,200 @@
     <title>Secure Private Chat</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
-      body { margin: 0; padding-bottom: 4rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #e5ddd5; }
-      #header { background: #075e54; color: white; padding: 1rem; text-align: center; font-size: 1.2rem; font-weight: bold; position: fixed; top: 0; width: 100%; box-sizing: border-box; z-index: 10;}
+      body { margin: 0; padding-bottom: 5rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #e5ddd5; }
+      
+      /* Passcode Screen Overlay */
+      #password-screen {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: #075e54;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+      }
+      .password-box {
+        background: white;
+        padding: 2rem;
+        border-radius: 12px;
+        text-align: center;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        max-width: 320px;
+        width: 85%;
+      }
+      .password-box h2 { margin-top: 0; color: #075e54; font-size: 1.4rem; }
+      .password-box p { color: #666; font-size: 0.9rem; margin-bottom: 1rem; }
+      .password-box input {
+        width: 100%;
+        padding: 0.8rem;
+        margin-bottom: 1rem;
+        border: 2px solid #ccc;
+        border-radius: 8px;
+        font-size: 1.2rem;
+        text-align: center;
+        box-sizing: border-box;
+        outline: none;
+      }
+      .password-box input:focus { border-color: #128c7e; }
+      .password-box button {
+        width: 100%;
+        background: #128c7e;
+        color: white;
+        border: none;
+        padding: 0.8rem;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      #passcode-error { color: #d32f2f; font-size: 0.85rem; margin-top: 0.8rem; display: none; }
+
+      /* Main Chat UI */
+      #header { background: #075e54; color: white; padding: 0.8rem 1rem; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; width: 100%; box-sizing: border-box; z-index: 10;}
+      #header span { font-size: 1.1rem; font-weight: bold; }
+      #call-btn { background: #25d366; border: none; color: white; padding: 0.4rem 0.8rem; border-radius: 15px; cursor: pointer; font-weight: bold; }
+      
       #status { background: #ffeb3b; color: #333; text-align: center; font-size: 0.85rem; padding: 0.3rem; position: fixed; top: 50px; width: 100%; z-index: 9; }
       #messages { list-style-type: none; margin: 0; padding: 5rem 1rem 1rem 1rem; display: flex; flex-direction: column; gap: 10px; }
       
       #messages li { padding: 0.5rem 0.8rem; border-radius: 10px; max-width: 75%; box-shadow: 0 1px 2px rgba(0,0,0,0.1); word-wrap: break-word; position: relative; }
-      
-      /* Sent messages (Right) */
       #messages li.sent { align-self: flex-end; background: #dcf8c6; border-top-right-radius: 0; }
-      
-      /* Received messages (Left) */
       #messages li.received { align-self: flex-start; background: #fff; border-top-left-radius: 0; }
 
       .msg-text { font-size: 1rem; margin-bottom: 0.2rem; }
+      .msg-img { max-width: 100%; border-radius: 8px; margin-top: 0.3rem; display: block; }
       .msg-time { font-size: 0.65rem; color: #666; text-align: right; display: block; }
       
-      #form { background: #f0f2f5; padding: 0.5rem; position: fixed; bottom: 0; width: 100%; display: flex; box-sizing: border-box; gap: 0.5rem; }
+      #form { background: #f0f2f5; padding: 0.5rem; position: fixed; bottom: 0; width: 100%; display: flex; box-sizing: border-box; gap: 0.5rem; align-items: center; }
       #input { border: none; padding: 0.8rem; flex-grow: 1; border-radius: 20px; outline: none; box-shadow: 0 1px 2px rgba(0,0,0,0.1); font-size: 1rem; }
-      button { background: #128c7e; border: none; padding: 0.8rem 1.2rem; color: #fff; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 1rem; }
+      .file-label { background: #e0e0e0; padding: 0.7rem; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+      #image-input { display: none; }
+      button#send-btn { background: #128c7e; border: none; padding: 0.8rem 1.2rem; color: #fff; border-radius: 20px; cursor: pointer; font-weight: bold; }
+
+      /* Video Call Overlay */
+      #video-container { display: none; position: fixed; top: 90px; left: 50%; transform: translateX(-50%); background: #000; z-index: 100; border-radius: 12px; width: 90%; max-width: 400px; padding: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+      video { width: 100%; border-radius: 8px; background: #222; }
+      #localVideo { width: 100px; position: absolute; bottom: 20px; right: 20px; border: 2px solid white; border-radius: 6px; }
+      #hangup-btn { background: #ff3b30; color: white; border: none; padding: 0.5rem 1rem; border-radius: 10px; cursor: pointer; margin-top: 5px; width: 100%; font-weight: bold; }
     </style>
   </head>
   <body>
-    <div id="header">Secure Private Chat (E2EE)</div>
-    <div id="status">Generating encryption keys...</div>
+
+    <!-- Passcode Verification Screen -->
+    <div id="password-screen">
+      <div class="password-box">
+        <h2>🔒 Private Access</h2>
+        <p>Enter the 4-digit passcode to open chat</p>
+        <input type="password" id="passcode-input" placeholder="Passcode" maxlength="10" autofocus />
+        <button id="passcode-btn">Enter Chat</button>
+        <div id="passcode-error">Incorrect Passcode!</div>
+      </div>
+    </div>
+
+    <div id="header">
+      <span>Secure Chat</span>
+      <button id="call-btn" disabled>📹 Video Call</button>
+    </div>
+    <div id="status">Generating keys...</div>
     
+    <div id="video-container">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <video id="localVideo" autoplay playsinline muted></video>
+      <button id="hangup-btn">End Call</button>
+    </div>
+
     <ul id="messages"></ul>
     
     <form id="form" action="">
+      <label for="image-input" class="file-label">📎</label>
+      <input type="file" id="image-input" accept="image/*">
       <input id="input" autocomplete="off" placeholder="Type a message..." disabled />
       <button id="send-btn" disabled>Send</button>
     </form>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
+      // Passcode Logic
+      const passwordScreen = document.getElementById('password-screen');
+      const passcodeInput = document.getElementById('passcode-input');
+      const passcodeBtn = document.getElementById('passcode-btn');
+      const passcodeError = document.getElementById('passcode-error');
+
+      function verifyPasscode() {
+        if (passcodeInput.value === '3305') {
+          passwordScreen.style.display = 'none';
+        } else {
+          passcodeError.style.display = 'block';
+          passcodeInput.value = '';
+        }
+      }
+
+      passcodeBtn.addEventListener('click', verifyPasscode);
+      passcodeInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') verifyPasscode();
+      });
+
+      // E2EE Chat & WebRTC Logic
       const socket = io();
       const statusDiv = document.getElementById('status');
       const input = document.getElementById('input');
       const sendBtn = document.getElementById('send-btn');
       const form = document.getElementById('form');
       const messages = document.getElementById('messages');
+      const imageInput = document.getElementById('image-input');
+      const callBtn = document.getElementById('call-btn');
+      const videoContainer = document.getElementById('video-container');
+      const localVideo = document.getElementById('localVideo');
+      const remoteVideo = document.getElementById('remoteVideo');
+      const hangupBtn = document.getElementById('hangup-btn');
 
-      let myKeys;
-      let sharedAESKey;
+      let myKeys, sharedAESKey;
+      let peerConnection, localStream;
+      const servers = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
       async function setupCrypto() {
-        myKeys = await window.crypto.subtle.generateKey(
-          { name: "ECDH", namedCurve: "P-256" },
-          true,
-          ["deriveKey", "deriveBits"]
-        );
+        myKeys = await window.crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey", "deriveBits"]);
         const myPubKeyJWK = await window.crypto.subtle.exportKey("jwk", myKeys.publicKey);
         socket.emit('share_public_key', myPubKeyJWK);
       }
-
       setupCrypto();
 
       socket.on('receive_public_key', async (partnerPubKeyJWK) => {
         statusDiv.textContent = "Exchanging keys...";
-        const partnerPublicKey = await window.crypto.subtle.importKey(
-          "jwk",
-          partnerPubKeyJWK,
-          { name: "ECDH", namedCurve: "P-256" },
-          true,
-          []
-        );
-
-        sharedAESKey = await window.crypto.subtle.deriveKey(
-          { name: "ECDH", public: partnerPublicKey },
-          myKeys.privateKey,
-          { name: "AES-GCM", length: 256 },
-          false,
-          ["encrypt", "decrypt"]
-        );
+        const partnerPublicKey = await window.crypto.subtle.importKey("jwk", partnerPubKeyJWK, { name: "ECDH", namedCurve: "P-256" }, true, []);
+        sharedAESKey = await window.crypto.subtle.deriveKey({ name: "ECDH", public: partnerPublicKey }, myKeys.privateKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 
         statusDiv.textContent = "🔒 End-to-End Encrypted & Ready";
         statusDiv.style.backgroundColor = "#c8e6c9";
         input.disabled = false;
         sendBtn.disabled = false;
+        callBtn.disabled = false;
       });
 
-      function appendMessage(text, type) {
+      function appendMessage(content, type, isImage = false) {
         const item = document.createElement('li');
         item.className = type;
 
-        const textDiv = document.createElement('div');
-        textDiv.className = 'msg-text';
-        textDiv.textContent = text;
+        if (isImage) {
+          const img = document.createElement('img');
+          img.src = content;
+          img.className = 'msg-img';
+          item.appendChild(img);
+        } else {
+          const textDiv = document.createElement('div');
+          textDiv.className = 'msg-text';
+          textDiv.textContent = content;
+          item.appendChild(textDiv);
+        }
 
         const timeDiv = document.createElement('span');
         timeDiv.className = 'msg-time';
-        const now = new Date();
-        timeDiv.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-        item.appendChild(textDiv);
+        timeDiv.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         item.appendChild(timeDiv);
+
         messages.appendChild(item);
         window.scrollTo(0, document.body.scrollHeight);
       }
@@ -108,37 +207,91 @@
         if (input.value && sharedAESKey) {
           const plainText = input.value;
           input.value = '';
+          appendMessage(plainText, 'sent', false);
 
-          appendMessage(plainText, 'sent');
-
-          const encodedText = new TextEncoder().encode(plainText);
           const iv = window.crypto.getRandomValues(new Uint8Array(12));
-          const encryptedBuffer = await window.crypto.subtle.encrypt(
-            { name: "AES-GCM", iv: iv },
-            sharedAESKey,
-            encodedText
-          );
+          const encryptedBuffer = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, sharedAESKey, new TextEncoder().encode(plainText));
+          socket.emit('send_encrypted_message', { ciphertext: Array.from(new Uint8Array(encryptedBuffer)), iv: Array.from(iv) });
+        }
+      });
+
+      imageInput.addEventListener('change', async function() {
+        const file = imageInput.files[0];
+        if (!file || !sharedAESKey) return;
+
+        const reader = new FileReader();
+        reader.onload = async function(event) {
+          const base64Image = event.target.result;
+          appendMessage(base64Image, 'sent', true);
+
+          const encoded = new TextEncoder().encode(base64Image);
+          const iv = window.crypto.getRandomValues(new Uint8Array(12));
+          const encryptedBuffer = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, sharedAESKey, encoded);
 
           socket.emit('send_encrypted_message', {
             ciphertext: Array.from(new Uint8Array(encryptedBuffer)),
             iv: Array.from(iv)
           });
-        }
+        };
+        reader.readAsDataURL(file);
       });
 
       socket.on('receive_encrypted_message', async (data) => {
         if (!sharedAESKey) return;
         try {
-          const decryptedBuffer = await window.crypto.subtle.decrypt(
-            { name: "AES-GCM", iv: new Uint8Array(data.iv) },
-            sharedAESKey,
-            new Uint8Array(data.ciphertext)
-          );
-          const plainText = new TextDecoder().decode(decryptedBuffer);
-          appendMessage(plainText, 'received');
-        } catch (err) {
-          console.error("Decryption failed:", err);
-        }
+          const decryptedBuffer = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(data.iv) }, sharedAESKey, new Uint8Array(data.ciphertext));
+          const decryptedStr = new TextDecoder().decode(decryptedBuffer);
+          const isImg = decryptedStr.startsWith('data:image');
+          appendMessage(decryptedStr, 'received', isImg);
+        } catch (err) { console.error("Decryption failed"); }
+      });
+
+      // Calling Logic
+      callBtn.addEventListener('click', async () => {
+        videoContainer.style.display = 'block';
+        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        localVideo.srcObject = localStream;
+
+        peerConnection = new RTCPeerConnection(servers);
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+        peerConnection.ontrack = event => { remoteVideo.srcObject = event.streams[0]; };
+        peerConnection.onicecandidate = event => { if (event.candidate) socket.emit('ice-candidate', event.candidate); };
+
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        socket.emit('offer', offer);
+      });
+
+      socket.on('offer', async (offer) => {
+        videoContainer.style.display = 'block';
+        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        localVideo.srcObject = localStream;
+
+        peerConnection = new RTCPeerConnection(servers);
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+        peerConnection.ontrack = event => { remoteVideo.srcObject = event.streams[0]; };
+        peerConnection.onicecandidate = event => { if (event.candidate) socket.emit('ice-candidate', event.candidate); };
+
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        socket.emit('answer', answer);
+      });
+
+      socket.on('answer', async (answer) => {
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+      });
+
+      socket.on('ice-candidate', async (candidate) => {
+        if (peerConnection) await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+      });
+
+      hangupBtn.addEventListener('click', () => {
+        if (localStream) localStream.getTracks().forEach(track => track.stop());
+        if (peerConnection) peerConnection.close();
+        videoContainer.style.display = 'none';
       });
     </script>
   </body>
