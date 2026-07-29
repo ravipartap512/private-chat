@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Secure Private Chat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      body { margin: 0; padding-bottom: 4rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #e5ddd5; }
+      #header { background: #075e54; color: white; padding: 1rem; text-align: center; font-size: 1.2rem; font-weight: bold; position: fixed; top: 0; width: 100%; box-sizing: border-box; z-index: 10;}
+      #status { background: #ffeb3b; color: #333; text-align: center; font-size: 0.85rem; padding: 0.3rem; position: fixed; top: 50px; width: 100%; z-index: 9; }
+      #messages { list-style-type: none; margin: 0; padding: 5rem 1rem 1rem 1rem; display: flex; flex-direction: column; gap: 10px; }
+      
+      #messages li { padding: 0.5rem 0.8rem; border-radius: 10px; max-width: 75%; box-shadow: 0 1px 2px rgba(0,0,0,0.1); word-wrap: break-word; position: relative; }
+      
+      /* Sent messages (Right) */
+      #messages li.sent { align-self: flex-end; background: #dcf8c6; border-top-right-radius: 0; }
+      
+      /* Received messages (Left) */
+      #messages li.received { align-self: flex-start; background: #fff; border-top-left-radius: 0; }
+
+      .msg-text { font-size: 1rem; margin-bottom: 0.2rem; }
+      .msg-time { font-size: 0.65rem; color: #666; text-align: right; display: block; }
+      
+      #form { background: #f0f2f5; padding: 0.5rem; position: fixed; bottom: 0; width: 100%; display: flex; box-sizing: border-box; gap: 0.5rem; }
+      #input { border: none; padding: 0.8rem; flex-grow: 1; border-radius: 20px; outline: none; box-shadow: 0 1px 2px rgba(0,0,0,0.1); font-size: 1rem; }
+      button { background: #128c7e; border: none; padding: 0.8rem 1.2rem; color: #fff; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 1rem; }
+    </style>
+  </head>
+  <body>
+    <div id="header">Secure Private Chat (E2EE)</div>
+    <div id="status">Generating encryption keys...</div>
+    
+    <ul id="messages"></ul>
+    
+    <form id="form" action="">
+      <input id="input" autocomplete="off" placeholder="Type a message..." disabled />
+      <button id="send-btn" disabled>Send</button>
+    </form>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const socket = io();
+      const statusDiv = document.getElementById('status');
+      const input = document.getElementById('input');
+      const sendBtn = document.getElementById('send-btn');
+      const form = document.getElementById('form');
+      const messages = document.getElementById('messages');
+
+      let myKeys;
+      let sharedAESKey;
+
+      async function setupCrypto() {
+        myKeys = await window.crypto.subtle.generateKey(
+          { name: "ECDH", namedCurve: "P-256" },
+          true,
+          ["deriveKey", "deriveBits"]
+        );
+        const myPubKeyJWK = await window.crypto.subtle.exportKey("jwk", myKeys.publicKey);
+        socket.emit('share_public_key', myPubKeyJWK);
+      }
+
+      setupCrypto();
+
+      socket.on('receive_public_key', async (partnerPubKeyJWK) => {
+        statusDiv.textContent = "Exchanging keys...";
+        const partnerPublicKey = await window.crypto.subtle.importKey(
+          "jwk",
+          partnerPubKeyJWK,
+          { name: "ECDH", namedCurve: "P-256" },
+          true,
+          []
+        );
+
+        sharedAESKey = await window.crypto.subtle.deriveKey(
+          { name: "ECDH", public: partnerPublicKey },
+          myKeys.privateKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+
+        statusDiv.textContent = "🔒 End-to-End Encrypted & Ready";
+        statusDiv.style.backgroundColor = "#c8e6c9";
+        input.disabled = false;
+        sendBtn.disabled = false;
+      });
+
+      function appendMessage(text, type) {
+        const item = document.createElement('li');
+        item.className = type;
+
+        const textDiv = document.createElement('div');
+        textDiv.className = 'msg-text';
+        textDiv.textContent = text;
+
+        const timeDiv = document.createElement('span');
+        timeDiv.className = 'msg-time';
+        const now = new Date();
+        timeDiv.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        item.appendChild(textDiv);
+        item.appendChild(timeDiv);
+        messages.appendChild(item);
+        window.scrollTo(0, document.body.scrollHeight);
+      }
+
+      form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        if (input.value && sharedAESKey) {
+          const plainText = input.value;
+          input.value = '';
+
+          appendMessage(plainText, 'sent');
+
+          const encodedText = new TextEncoder().encode(plainText);
+          const iv = window.crypto.getRandomValues(new Uint8Array(12));
+          const encryptedBuffer = await window.crypto.subtle.encrypt(
+            { name: "AES-GCM", iv: iv },
+            sharedAESKey,
+            encodedText
+          );
+
+          socket.emit('send_encrypted_message', {
+            ciphertext: Array.from(new Uint8Array(encryptedBuffer)),
+            iv: Array.from(iv)
+          });
+        }
+      });
+
+      socket.on('receive_encrypted_message', async (data) => {
+        if (!sharedAESKey) return;
+        try {
+          const decryptedBuffer = await window.crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: new Uint8Array(data.iv) },
+            sharedAESKey,
+            new Uint8Array(data.ciphertext)
+          );
+          const plainText = new TextDecoder().decode(decryptedBuffer);
+          appendMessage(plainText, 'received');
+        } catch (err) {
+          console.error("Decryption failed:", err);
+        }
+      });
+    </script>
+  </body>
+</html>
