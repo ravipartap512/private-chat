@@ -1,64 +1,38 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>Secure Private Chat</title>
+    <title>Secure Private Chat with Calls & Names</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
       body { margin: 0; padding-bottom: 5rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #e5ddd5; }
       
-      /* Passcode Screen Overlay */
+      /* Login / Passcode Screen */
       #password-screen {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: #075e54;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: #075e54; display: flex; align-items: center; justify-content: center; z-index: 1000;
       }
       .password-box {
-        background: white;
-        padding: 2rem;
-        border-radius: 12px;
-        text-align: center;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-        max-width: 320px;
-        width: 85%;
+        background: white; padding: 2rem; border-radius: 12px; text-align: center;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3); max-width: 320px; width: 85%;
       }
       .password-box h2 { margin-top: 0; color: #075e54; font-size: 1.4rem; }
       .password-box p { color: #666; font-size: 0.9rem; margin-bottom: 1rem; }
       .password-box input {
-        width: 100%;
-        padding: 0.8rem;
-        margin-bottom: 1rem;
-        border: 2px solid #ccc;
-        border-radius: 8px;
-        font-size: 1.2rem;
-        text-align: center;
-        box-sizing: border-box;
-        outline: none;
+        width: 100%; padding: 0.8rem; margin-bottom: 0.8rem;
+        border: 2px solid #ccc; border-radius: 8px; font-size: 1rem; box-sizing: border-box; outline: none;
       }
       .password-box input:focus { border-color: #128c7e; }
       .password-box button {
-        width: 100%;
-        background: #128c7e;
-        color: white;
-        border: none;
-        padding: 0.8rem;
-        border-radius: 8px;
-        font-size: 1rem;
-        font-weight: bold;
-        cursor: pointer;
+        width: 100%; background: #128c7e; color: white; border: none;
+        padding: 0.8rem; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer;
       }
       #passcode-error { color: #d32f2f; font-size: 0.85rem; margin-top: 0.8rem; display: none; }
 
-      /* Main Chat UI */
+      /* Header & Controls */
       #header { background: #075e54; color: white; padding: 0.8rem 1rem; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; width: 100%; box-sizing: border-box; z-index: 10;}
       #header span { font-size: 1.1rem; font-weight: bold; }
-      #call-btn { background: #25d366; border: none; color: white; padding: 0.4rem 0.8rem; border-radius: 15px; cursor: pointer; font-weight: bold; }
+      .call-buttons { display: flex; gap: 0.5rem; }
+      .call-btn { background: #25d366; border: none; color: white; padding: 0.4rem 0.6rem; border-radius: 15px; cursor: pointer; font-size: 1rem; }
       
       #status { background: #ffeb3b; color: #333; text-align: center; font-size: 0.85rem; padding: 0.3rem; position: fixed; top: 50px; width: 100%; z-index: 9; }
       #messages { list-style-type: none; margin: 0; padding: 5rem 1rem 1rem 1rem; display: flex; flex-direction: column; gap: 10px; }
@@ -67,6 +41,7 @@
       #messages li.sent { align-self: flex-end; background: #dcf8c6; border-top-right-radius: 0; }
       #messages li.received { align-self: flex-start; background: #fff; border-top-left-radius: 0; }
 
+      .msg-name { font-size: 0.75rem; font-weight: bold; color: #075e54; margin-bottom: 0.2rem; }
       .msg-text { font-size: 1rem; margin-bottom: 0.2rem; }
       .msg-img { max-width: 100%; border-radius: 8px; margin-top: 0.3rem; display: block; }
       .msg-time { font-size: 0.65rem; color: #666; text-align: right; display: block; }
@@ -77,36 +52,40 @@
       #image-input { display: none; }
       button#send-btn { background: #128c7e; border: none; padding: 0.8rem 1.2rem; color: #fff; border-radius: 20px; cursor: pointer; font-weight: bold; }
 
-      /* Video Call Overlay */
-      #video-container { display: none; position: fixed; top: 90px; left: 50%; transform: translateX(-50%); background: #000; z-index: 100; border-radius: 12px; width: 90%; max-width: 400px; padding: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+      /* Call Overlays */
+      #video-container { display: none; position: fixed; top: 90px; left: 50%; transform: translateX(-50%); background: #000; z-index: 100; border-radius: 12px; width: 90%; max-width: 400px; padding: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); text-align: center; }
       video { width: 100%; border-radius: 8px; background: #222; }
-      #localVideo { width: 100px; position: absolute; bottom: 20px; right: 20px; border: 2px solid white; border-radius: 6px; }
-      #hangup-btn { background: #ff3b30; color: white; border: none; padding: 0.5rem 1rem; border-radius: 10px; cursor: pointer; margin-top: 5px; width: 100%; font-weight: bold; }
+      #localVideo { width: 100px; position: absolute; bottom: 50px; right: 20px; border: 2px solid white; border-radius: 6px; }
+      .call-control-btn { background: #ff3b30; color: white; border: none; padding: 0.5rem 1rem; border-radius: 10px; cursor: pointer; margin-top: 8px; width: 100%; font-weight: bold; }
     </style>
   </head>
   <body>
 
-    <!-- Passcode Verification Screen -->
+    <!-- Login Screen -->
     <div id="password-screen">
       <div class="password-box">
-        <h2>🔒 Private Access</h2>
-        <p>Enter the 4-digit passcode to open chat</p>
-        <input type="password" id="passcode-input" placeholder="Passcode" maxlength="10" autofocus />
-        <button id="passcode-btn">Enter Chat</button>
-        <div id="passcode-error">Incorrect Passcode!</div>
+        <h2>🔒 Secure Access</h2>
+        <p>Enter passcode and your display name</p>
+        <input type="password" id="passcode-input" placeholder="Passcode (3305)" maxlength="10" />
+        <input type="text" id="username-input" placeholder="Your Name (e.g. Ravi)" maxlength="20" />
+        <button id="passcode-btn">Join Chat</button>
+        <div id="passcode-error">Incorrect Passcode or Empty Name!</div>
       </div>
     </div>
 
     <div id="header">
-      <span>Secure Chat</span>
-      <button id="call-btn" disabled>📹 Video Call</button>
+      <span id="header-title">Secure Chat</span>
+      <div class="call-buttons">
+        <button id="voice-call-btn" class="call-btn" disabled title="Voice Call">📞</button>
+        <button id="video-call-btn" class="call-btn" disabled title="Video Call">📹</button>
+      </div>
     </div>
     <div id="status">Generating keys...</div>
     
     <div id="video-container">
       <video id="remoteVideo" autoplay playsinline></video>
       <video id="localVideo" autoplay playsinline muted></video>
-      <button id="hangup-btn">End Call</button>
+      <button id="hangup-btn" class="call-control-btn">End Call</button>
     </div>
 
     <ul id="messages"></ul>
@@ -120,14 +99,21 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
-      // Passcode Logic
+      let myUsername = "User";
+
+      // Login Screen Logic
       const passwordScreen = document.getElementById('password-screen');
       const passcodeInput = document.getElementById('passcode-input');
+      const usernameInput = document.getElementById('username-input');
       const passcodeBtn = document.getElementById('passcode-btn');
       const passcodeError = document.getElementById('passcode-error');
 
-      function verifyPasscode() {
-        if (passcodeInput.value === '3305') {
+      function verifyAndJoin() {
+        const pass = passcodeInput.value;
+        const name = usernameInput.value.trim();
+        if (pass === '3305' && name !== '') {
+          myUsername = name;
+          document.getElementById('header-title').textContent = Chat (${myUsername});
           passwordScreen.style.display = 'none';
         } else {
           passcodeError.style.display = 'block';
@@ -135,12 +121,11 @@
         }
       }
 
-      passcodeBtn.addEventListener('click', verifyPasscode);
-      passcodeInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') verifyPasscode();
-      });
+      passcodeBtn.addEventListener('click', verifyAndJoin);
+      passcodeInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') verifyAndJoin(); });
+      usernameInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') verifyAndJoin(); });
 
-      // E2EE Chat & WebRTC Logic
+      // Chat & Crypto Setup
       const socket = io();
       const statusDiv = document.getElementById('status');
       const input = document.getElementById('input');
@@ -148,7 +133,8 @@
       const form = document.getElementById('form');
       const messages = document.getElementById('messages');
       const imageInput = document.getElementById('image-input');
-      const callBtn = document.getElementById('call-btn');
+      const voiceCallBtn = document.getElementById('voice-call-btn');
+      const videoCallBtn = document.getElementById('video-call-btn');
       const videoContainer = document.getElementById('video-container');
       const localVideo = document.getElementById('localVideo');
       const remoteVideo = document.getElementById('remoteVideo');
@@ -174,12 +160,18 @@
         statusDiv.style.backgroundColor = "#c8e6c9";
         input.disabled = false;
         sendBtn.disabled = false;
-        callBtn.disabled = false;
+        voiceCallBtn.disabled = false;
+        videoCallBtn.disabled = false;
       });
 
-      function appendMessage(content, type, isImage = false) {
+      function appendMessage(sender, content, type, isImage = false) {
         const item = document.createElement('li');
         item.className = type;
+
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'msg-name';
+        nameDiv.textContent = sender;
+        item.appendChild(nameDiv);
 
         if (isImage) {
           const img = document.createElement('img');
@@ -207,10 +199,11 @@
         if (input.value && sharedAESKey) {
           const plainText = input.value;
           input.value = '';
-          appendMessage(plainText, 'sent', false);
+          appendMessage(myUsername, plainText, 'sent', false);
 
+          const payload = JSON.stringify({ sender: myUsername, content: plainText, type: 'text' });
           const iv = window.crypto.getRandomValues(new Uint8Array(12));
-          const encryptedBuffer = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, sharedAESKey, new TextEncoder().encode(plainText));
+          const encryptedBuffer = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, sharedAESKey, new TextEncoder().encode(payload));
           socket.emit('send_encrypted_message', { ciphertext: Array.from(new Uint8Array(encryptedBuffer)), iv: Array.from(iv) });
         }
       });
@@ -222,11 +215,11 @@
         const reader = new FileReader();
         reader.onload = async function(event) {
           const base64Image = event.target.result;
-          appendMessage(base64Image, 'sent', true);
+          appendMessage(myUsername, base64Image, 'sent', true);
 
-          const encoded = new TextEncoder().encode(base64Image);
+          const payload = JSON.stringify({ sender: myUsername, content: base64Image, type: 'image' });
           const iv = window.crypto.getRandomValues(new Uint8Array(12));
-          const encryptedBuffer = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, sharedAESKey, encoded);
+          const encryptedBuffer = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, sharedAESKey, new TextEncoder().encode(payload));
 
           socket.emit('send_encrypted_message', {
             ciphertext: Array.from(new Uint8Array(encryptedBuffer)),
@@ -240,17 +233,17 @@
         if (!sharedAESKey) return;
         try {
           const decryptedBuffer = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(data.iv) }, sharedAESKey, new Uint8Array(data.ciphertext));
-          const decryptedStr = new TextDecoder().decode(decryptedBuffer);
-          const isImg = decryptedStr.startsWith('data:image');
-          appendMessage(decryptedStr, 'received', isImg);
+          const parsed = JSON.parse(new TextDecoder().decode(decryptedBuffer));
+          appendMessage(parsed.sender, parsed.content, 'received', parsed.type === 'image');
         } catch (err) { console.error("Decryption failed"); }
       });
 
-      // Calling Logic
-      callBtn.addEventListener('click', async () => {
+      // Start Call Function (Video or Audio)
+      async function startCall(videoEnabled) {
         videoContainer.style.display = 'block';
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        localStream = await navigator.mediaDevices.getUserMedia({ video: videoEnabled, audio: true });
         localVideo.srcObject = localStream;
+        localVideo.style.display = videoEnabled ? 'block' : 'none';
 
         peerConnection = new RTCPeerConnection(servers);
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
@@ -261,11 +254,14 @@
         const offer = await peerConnection.createOffer();
         await peerConnection.setLocalDescription(offer);
         socket.emit('offer', offer);
-      });
+      }
+
+      voiceCallBtn.addEventListener('click', () => startCall(false));
+      videoCallBtn.addEventListener('click', () => startCall(true));
 
       socket.on('offer', async (offer) => {
         videoContainer.style.display = 'block';
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        localStream = await navigator.mediaDevices.getUserMedia({ video: offer.sdp.includes('m=video'), audio: true });
         localVideo.srcObject = localStream;
 
         peerConnection = new RTCPeerConnection(servers);
